@@ -85,3 +85,68 @@ export async function loadReportSummary(reportId: number): Promise<any> {
   if (!response.ok) throw new Error('报告汇总加载失败')
   return await response.json()
 }
+
+// --- 社区共管执行交接 API ---
+
+export async function loadHandoverSnapshot(
+  moduleKey: string,
+  taskId: number,
+  viewer?: { id?: number; role?: string },
+): Promise<any> {
+  const query = new URLSearchParams()
+  if (viewer?.id) query.set('viewer_id', String(viewer.id))
+  if (viewer?.role) query.set('viewer_role', viewer.role)
+  const response = await request(`/api/handover/${moduleKey}/${taskId}?${query}`)
+  if (!response.ok) throw new Error('执行交接现场读取失败')
+  return await response.json()
+}
+
+export async function deliverFieldReceipts(
+  moduleKey: string,
+  taskId: number,
+  receiptIds?: number[],
+): Promise<any> {
+  const response = await request(`/api/handover/${moduleKey}/${taskId}/receipts/deliver`, {
+    method: 'POST',
+    body: JSON.stringify({ receipt_ids: receiptIds ?? null }),
+  })
+  return await response.json()
+}
+
+export async function acceptFieldReceipts(
+  moduleKey: string,
+  taskId: number,
+  receiptIds?: number[],
+): Promise<any> {
+  const response = await request(`/api/handover/${moduleKey}/${taskId}/receipts/accept`, {
+    method: 'POST',
+    body: JSON.stringify({ receipt_ids: receiptIds ?? null, reviewer: '保护站值班员' }),
+  })
+  return await response.json()
+}
+
+export async function loadDepartureSlips(): Promise<any> {
+  const response = await request('/api/handover/departures')
+  if (!response.ok) throw new Error('缺岗续办联读取失败')
+  return await response.json()
+}
+
+export async function claimDepartureSlip(
+  slipId: number,
+  receiverName: string,
+  receiverTeam = '',
+): Promise<any> {
+  const response = await request(`/api/handover/departures/${slipId}/claim`, {
+    method: 'POST',
+    body: JSON.stringify({ receiver_name: receiverName, receiver_team: receiverTeam }),
+  })
+  return await response.json()
+}
+
+export async function loadMyReceipts(volunteerId: number): Promise<any> {
+  const response = await request(
+    `/api/handover/volunteers/${volunteerId}/receipts?viewer_id=${volunteerId}&viewer_role=巡护队员`,
+  )
+  if (!response.ok) throw new Error('本人实地回执读取失败')
+  return await response.json()
+}

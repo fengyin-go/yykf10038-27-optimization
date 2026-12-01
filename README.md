@@ -71,6 +71,35 @@ npm run dev
 | 疫病监测 | `disease` | 监测记录 | 监测物种、疑似症状、样本送检 |
 | 植被恢复 | `restoration` | 恢复记录 | 恢复区域、恢复面积、种植物种 |
 
+## 社区共管执行交接
+
+社区共管的“完成执行”不再是无条件改状态，而是先核清现场、再一次性办结。
+现场回执、缺岗续办联和办结台账放在内部表 `_field_receipts` /
+`_departure_handovers` / `_execution_completions`，不计入 20 个业务模块。
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/handover/{module}/{task_id}` | 核清原共管事项：已收材料、未完现场动作、回执、续办联、办结结果 |
+| `GET /api/handover/{module}/{task_id}/receipts` | 查回执；带 `viewer_id`+`viewer_role`，未授权队员只看本人实地回执 |
+| `POST /api/handover/{module}/{task_id}/receipts` | 提交现场回执（可断网先存；按 `receipt_no`/`client_token`/内容指纹幂等） |
+| `POST /api/handover/{module}/{task_id}/receipts/deliver` | 联网后把多张回执一起送达 |
+| `POST /api/handover/{module}/{task_id}/receipts/accept` | 受理：采用一张覆盖未完动作的完整回执，其余留档 |
+| `GET /api/handover/departures` | 缺岗续办联列表 |
+| `POST /api/handover/departures/{slip_id}/claim` | 负责人领取续办联并指定接手人 |
+| `GET /api/handover/volunteers/{id}/receipts` | 队员断线/离岗重试时找回本人回执与原事项 |
+
+规则要点：
+
+- 志愿者“办理离岗”会扫描其执行中（已共识/执行中）的共管事项，生成缺岗续办联，
+  固定已收材料、未完动作和待指定接手人；`POST /api/community/{id}/actions`
+  的 `续办交接` 用领取后的续办联确认续办。
+- `完成执行` 必须同时满足：无未完现场动作、有可覆盖全部动作的完整回执已受理；
+  经办人已离岗时还必须先领取缺岗续办联。否则返回 `ok: false` 并列出阻塞原因。
+- 同一事项只写一条 `_execution_completions`；并发提交、重送原回执、办结后补交
+  回执都不会产生第二次办结，新到回执只标为“办结后到达，留档”。
+- 办结结果交给实际接手人：优先续办联指定的接手人，其次到场提交获采用回执的班组；
+  获采用回执的经办人单独记录在 `经办人`。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
